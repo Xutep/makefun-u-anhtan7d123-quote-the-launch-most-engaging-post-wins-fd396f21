@@ -7,7 +7,7 @@
 // Run locally:
 //   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const botDir = process.env.MAKEFUN_BOT_DIR ?? '/bot';
@@ -17,6 +17,21 @@ mkdirSync(outDir, { recursive: true });
 
 const source = join(botDir, 'POST.json');
 const target = join(outDir, 'POST.json');
+
+// Read it first and confirm it names a post before handing it over:
+// a POST.json that is not JSON, or names no url, is refused by the gate,
+// so fail loudly here instead of copying a file the grader cannot use.
+let post: unknown;
+try {
+  post = JSON.parse(readFileSync(source, 'utf8'));
+} catch (error) {
+  console.error(`POST.json at ${source} does not parse: ${(error as Error).message}`);
+  process.exit(1);
+}
+if (typeof post !== 'object' || post === null || typeof (post as { url?: unknown }).url !== 'string' || !(post as { url: string }).url) {
+  console.error(`POST.json at ${source} names no post url`);
+  process.exit(1);
+}
 
 try {
   copyFileSync(source, target);
